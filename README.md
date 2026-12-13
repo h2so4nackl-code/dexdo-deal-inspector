@@ -1,4 +1,4 @@
-# DEX.DO Deal Inspector
+# DEX.DO Deal Inspector v1.21.0
 
 A read-only CLI for diagnosing DEX.DO buyer journals and saved buyer transcripts.
 It runs offline and accepts an explicit file path. It does not use a wallet or
@@ -30,6 +30,34 @@ amounts are strings in JSON to preserve the exact 128-bit integers. Price and
 escrow fields report the raw units stored in the journal. The CLI omits
 addresses, raw messages, endpoints and signatures from its report. The original
 input files may still contain private data.
+
+## Compare two saves of the same BUY attempt
+
+```sh
+./target/release/dexdo-deal-inspector compare before.json after.json --json
+./target/release/dexdo-deal-inspector --version
+```
+
+The comparison accepts two local ordinary BUY journals of the same schema.
+It refuses a differing submit identity, note, order book, creation time,
+intent kind or recorded order terms. Match records are compared by token
+contract, not array position. Output contains record statuses and counts
+without printing identities, contract addresses, order IDs, amounts, or
+raw payloads.
+
+- **New records observed:** a local buyer order ID or match record was added.
+- **Record gap:** an earlier order ID or match is not present in the later
+  input. This does not imply cancellation or rollback.
+- **Conflicting observations:** the buyer order ID or a matched contract's
+  recorded order ID, tick count or price differs between files.
+- **Inconclusive:** a journal's own match records conflict, so a match delta
+  cannot be determined. **Same observations** means the compared fields,
+  not every saved byte, agree.
+
+The caller supplies which file is "before"; the comparison does not establish
+capture chronology or current network state. Exit 0 means the comparison
+was rendered, including differences; exit 2 means invalid or incompatible
+input. It never submits, settles, resumes or cancels an order.
 
 The report describes local evidence. Gateway availability, settlement and the
 current on-chain outcome require independent evidence. A local match is not

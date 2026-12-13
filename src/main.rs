@@ -11,7 +11,7 @@ use std::{
     process::ExitCode,
 };
 
-const USAGE: &str = "Usage: dexdo-deal-inspector <journal|log> <file> [--json]";
+const USAGE: &str = "Usage: dexdo-deal-inspector <journal|log> <file> [--json]\n       dexdo-deal-inspector compare <before-journal> <after-journal> [--json]";
 const MAX_INPUT: u64 = 16 * 1024 * 1024;
 
 fn main() -> ExitCode {
@@ -26,6 +26,17 @@ fn main() -> ExitCode {
 
 fn run() -> Result<(), String> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
+    if args.first().is_some_and(|command| command == "compare") {
+        let (before, after, json) = match args.as_slice() {
+            [_, before, after] => (before, after, false),
+            [_, before, after, flag] if flag == "--json" => (before, after, true),
+            _ => return Err(USAGE.into()),
+        };
+        let report = journal::compare(&read(Path::new(before))?, &read(Path::new(after))?)?;
+        return render(io::stdout().lock(), json, &report, |out| {
+            report.write_text(out)
+        });
+    }
     let (command, file, json) = match args.as_slice() {
         [flag] if flag == "--help" || flag == "-h" => {
             println!("{USAGE}");
