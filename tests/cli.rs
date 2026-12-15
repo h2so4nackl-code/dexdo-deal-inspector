@@ -182,3 +182,45 @@ fn rejects_other_attempts_with_the_same_amount_without_disclosing_identity() {
     after["order_book"] = "SYNTHETIC-OTHER-BOOK".into();
     assert_eq!(compare(&scratch, &before, &after).status.code(), Some(2));
 }
+
+#[test]
+fn timeline_preserves_a_gap_hidden_by_equal_endpoints_and_redacts_paths() {
+    let dir = Scratch::new("timeline");
+    let a = example("buyer-order-v3.json");
+    let mut b: Value = serde_json::from_slice(&fs::read(&a).unwrap()).unwrap();
+    b.as_object_mut().unwrap().remove("order_id");
+    let b_path = dir.0.join("PRIVATE-SNAPSHOT-NAME.json");
+    fs::write(&b_path, b.to_string()).unwrap();
+    let result = report(
+        Command::new(env!("CARGO_BIN_EXE_dexdo-deal-inspector"))
+            .arg("timeline")
+            .arg(&a)
+            .arg(&b_path)
+            .arg(&a)
+            .arg("--json")
+            .output()
+            .unwrap(),
+    );
+    assert_eq!(result["snapshots"], 3);
+    assert_eq!(result["status"], "record_gap");
+    assert_eq!(result["transitions"][1]["buyer_order_record"], "added");
+    let rendered = result.to_string();
+    assert!(!rendered.contains("PRIVATE-SNAPSHOT"));
+    assert!(!rendered.contains("1052"));
+}
+
+#[test]
+fn timeline_does_not_emit_partial_json_when_a_late_snapshot_is_missing() {
+    let a = example("buyer-order-v3.json");
+    let output = Command::new(env!("CARGO_BIN_EXE_dexdo-deal-inspector"))
+        .arg("timeline")
+        .arg(&a)
+        .arg(&a)
+        .arg(example("absent"))
+        .arg("--json")
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(2));
+    assert!(output.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("snapshot 3"));
+}

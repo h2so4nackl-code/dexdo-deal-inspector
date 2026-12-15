@@ -1,4 +1,4 @@
-# DEX.DO Deal Inspector v1.21.0
+# DEX.DO Deal Inspector v3.0.0
 
 A read-only CLI for diagnosing DEX.DO buyer journals and saved buyer transcripts.
 It runs offline and accepts an explicit file path. It does not use a wallet or
@@ -58,6 +58,18 @@ The caller supplies which file is "before"; the comparison does not establish
 capture chronology or current network state. Exit 0 means the comparison
 was rendered, including differences; exit 2 means invalid or incompatible
 input. It never submits, settles, resumes or cancels an order.
+
+## Review a timeline of saved snapshots (v3.0.0)
+
+`dexdo-deal-inspector timeline first.json second.json third.json --json`
+
+Pass 2–8 local snapshots from the same BUY attempt in the order you want
+to review them. The command compares consecutive pairs, preserves intermediate
+changes even if the first and last files agree, and puts conflicts or gaps
+ahead of new observations in its headline. It never echoes file names, wallet
+addresses, order IDs, or raw inputs. An incompatible snapshot stops the review
+before any report is printed. The timeline does not prove chronology or compare
+non-adjacent records across gaps. Existing commands and exit codes are unchanged.
 
 The report describes local evidence. Gateway availability, settlement and the
 current on-chain outcome require independent evidence. A local match is not

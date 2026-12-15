@@ -11,7 +11,7 @@ use std::{
     process::ExitCode,
 };
 
-const USAGE: &str = "Usage: dexdo-deal-inspector <journal|log> <file> [--json]\n       dexdo-deal-inspector compare <before-journal> <after-journal> [--json]";
+const USAGE: &str = "Usage: dexdo-deal-inspector <journal|log> <file> [--json]\n       dexdo-deal-inspector compare <before-journal> <after-journal> [--json]\n       dexdo-deal-inspector timeline <journal1> <journal2> ... [--json]";
 const MAX_INPUT: u64 = 16 * 1024 * 1024;
 
 fn main() -> ExitCode {
@@ -33,6 +33,26 @@ fn run() -> Result<(), String> {
             _ => return Err(USAGE.into()),
         };
         let report = journal::compare(&read(Path::new(before))?, &read(Path::new(after))?)?;
+        return render(io::stdout().lock(), json, &report, |out| {
+            report.write_text(out)
+        });
+    }
+    if args.first().is_some_and(|command| command == "timeline") {
+        let json = args.last().is_some_and(|flag| flag == "--json");
+        let files = &args[1..args.len() - usize::from(json)];
+        if !(2..=8).contains(&files.len()) {
+            return Err("timeline requires 2 to 8 snapshots".into());
+        }
+        let mut previous = read(Path::new(&files[0])).map_err(|e| format!("snapshot 1: {e}"))?;
+        let mut transitions = Vec::new();
+        for (i, file) in files.iter().skip(1).enumerate() {
+            let current = read(Path::new(file)).map_err(|e| format!("snapshot {}: {e}", i + 2))?;
+            let comparison = journal::compare(&previous, &current)
+                .map_err(|e| format!("snapshots {} and {}: {e}", i + 1, i + 2))?;
+            transitions.push(comparison);
+            previous = current;
+        }
+        let report = journal::Timeline::new(transitions);
         return render(io::stdout().lock(), json, &report, |out| {
             report.write_text(out)
         });

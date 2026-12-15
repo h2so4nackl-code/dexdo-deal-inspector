@@ -300,6 +300,50 @@ impl Comparison {
     }
 }
 
+#[derive(Serialize)]
+pub(crate) struct Timeline {
+    evidence_scope: &'static str,
+    snapshots: usize,
+    transitions: Vec<Comparison>,
+    status: &'static str,
+    notice: &'static str,
+}
+
+impl Timeline {
+    pub(crate) fn new(transitions: Vec<Comparison>) -> Self {
+        let states = [
+            "conflicting_observations",
+            "inconclusive_conflicting_match_records",
+            "record_gap",
+            "new_records_observed",
+        ];
+        let status = states
+            .into_iter()
+            .find(|state| transitions.iter().any(|pair| pair.status == *state))
+            .unwrap_or("same_observations");
+        Self {
+            evidence_scope: "saved_buyer_journal_timeline",
+            snapshots: transitions.len() + 1,
+            transitions,
+            status,
+            notice: "Adjacent saved snapshots only, in supplied order. No chronology, settlement or chain verification.",
+        }
+    }
+
+    pub(crate) fn write_text(&self, out: &mut dyn Write) -> io::Result<()> {
+        writeln!(
+            out,
+            "Local BUY timeline: {} snapshots | {}",
+            self.snapshots, self.status
+        )?;
+        for (i, result) in self.transitions.iter().enumerate() {
+            writeln!(out, "\nSnapshots {} to {}", i + 1, i + 2)?;
+            result.write_text(out)?;
+        }
+        writeln!(out, "{}", self.notice)
+    }
+}
+
 fn parse<'a, T: Deserialize<'a>>(input: &'a str, message: &str) -> Result<T, String> {
     serde_json::from_str(input).map_err(|error| {
         format!(
