@@ -100,6 +100,9 @@ fn read(path: &Path) -> Result<String, String> {
     if !info.is_file() {
         return Err("provide a regular file; links and directories are unsupported".into());
     }
+    if info.len() > MAX_INPUT {
+        return Err("input exceeds 16 MiB".into());
+    }
     let mut input = Vec::new();
     File::open(path)
         .map_err(err)?

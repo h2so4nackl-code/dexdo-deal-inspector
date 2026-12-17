@@ -224,3 +224,20 @@ fn timeline_does_not_emit_partial_json_when_a_late_snapshot_is_missing() {
     assert!(output.stdout.is_empty());
     assert!(String::from_utf8_lossy(&output.stderr).contains("snapshot 3"));
 }
+
+#[test]
+fn rejects_sparse_oversized_input() {
+    let path =
+        std::env::temp_dir().join(format!("dexdo-inspector-oversize-{}", std::process::id()));
+    let f = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&path)
+        .unwrap();
+    f.set_len(16 * 1024 * 1024 + 1).unwrap();
+    drop(f);
+    let output = run("journal", path.clone());
+    fs::remove_file(path).unwrap();
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("input exceeds 16 MiB"));
+}

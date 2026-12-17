@@ -1,4 +1,4 @@
-# DEX.DO Deal Inspector v3.0.0
+# DEX.DO Deal Inspector v5.0.0
 
 A read-only CLI for diagnosing DEX.DO buyer journals and saved buyer transcripts.
 It runs offline and accepts an explicit file path. It does not use a wallet or
@@ -98,3 +98,6 @@ Verified against the journal and machine event definitions at the
   was identical before and after inspection. There was no correlated transcript
   for this journal, so this sample does not establish an on-chain submission,
   a fill, settlement, or a resume event.
+
+Inputs larger than 16 MiB are rejected before reading; the read itself stays
+bounded to catch a file that grows after the initial size check.
